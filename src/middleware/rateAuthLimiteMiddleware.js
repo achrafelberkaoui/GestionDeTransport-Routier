@@ -6,11 +6,20 @@ const rateAuthLimiter = rateLimit({
 
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  handler: (req, res) => {
+    const resetTime = req.rateLimit?.resetTime;
 
-  message: {
-    status: 429,
-    error: "Too Many Requests",
-    message: "Limite de requêtes dépassée. Réessayez plus tard.",
+    const retryAfter = resetTime
+      ? Math.max(0, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+      : 60;
+
+    res.set("Retry-After", String(retryAfter));
+
+    res.status(429).json({
+      status: 429,
+      message: "Limite de requêtes dépassée. Réessayez plus tard.",
+      retryAfter,
+    });
   },
 });
 

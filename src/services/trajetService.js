@@ -24,9 +24,8 @@ const createTrajet = async (dataTrajet) => {
     statut: {
       $in: ["planifie", "en_cours"],
     },
-  }); 
+  });
   if (new Date(dateDepart).getTime() < Date.now()) {
-    
     throw new Error("La date de départ ne peut pas être dans le passé");
   }
   const trajetChauffeurActif = await Trajet.findOne({
@@ -35,8 +34,6 @@ const createTrajet = async (dataTrajet) => {
       $in: ["planifie", "en_cours"],
     },
   });
-  console.log(trajetChauffeurActif);
-  
 
   if (trajetChauffeurActif) {
     throw new Error("Ce chauffeur possède déjà un trajet actif");
@@ -176,20 +173,35 @@ const updateTrajet = async (id, dataTrajet) => {
     .populate("remorque", "matricule type statut")
     .populate("chauffeur", "nom email role statut");
 };
-
 const terminerTrajet = async (id, kilometrageArrive, carburantConsomme) => {
   const trajet = await Trajet.findById(id);
 
   if (!trajet) {
     throw new Error("Trajet Not Found");
   }
+  const kilometrageDepart = Number(trajet.kilometrageDepart);
+  const kilometrageArriveNumber = Number(kilometrageArrive);
+  const carburantNumber = Number(carburantConsomme);
 
-  if (trajet.kilometrageDepart >= kilometrageArrive) {
-    throw new Error("Arrival mileage must be greater than departure mileage");
+  if (trajet.statut !== "en_cours") {
+    throw new Error("Seul un trajet en cours peut être terminé");
+  }
+  if (
+    !Number.isFinite(kilometrageArriveNumber) ||
+    !Number.isFinite(carburantNumber)
+  ) {
+    throw new Error(
+      "Les valeurs du kilométrage et du carburant sont invalides",
+    );
+  }
+  if (trajet.kilometrageDepart >= kilometrageArriveNumber) {
+    throw new Error(
+      "Le kilométrage d'arrivée doit être supérieur au kilométrage de départ",
+    );
   }
 
   if (carburantConsomme < 0) {
-    throw new Error("Fuel consumption cannot be negative");
+    throw new Error("La consommation de carburant ne peut pas être négative");
   }
 
   const camion = await Camion.findById(trajet.camion);
@@ -197,15 +209,15 @@ const terminerTrajet = async (id, kilometrageArrive, carburantConsomme) => {
     throw new Error("Camion not found");
   }
 
-  const distance = kilometrageArrive - trajet.kilometrageDepart;
-  const consommation = (carburantConsomme / distance) * 100;
+  const distance = kilometrageArriveNumber - trajet.kilometrageDepart;
+  const consommation = (carburantNumber / distance) * 100;
   await maintenanceService.mettreAJourUsurePneus(trajet.camion, distance);
 
-  trajet.kilometrageArrivee = kilometrageArrive;
-  trajet.carburantConsomme = carburantConsomme;
+  trajet.kilometrageArrivee = kilometrageArriveNumber;
+  trajet.carburantConsomme = carburantNumber;
   trajet.dateArrivee = new Date();
   trajet.statut = "termine";
-  camion.kilometrage = kilometrageArrive;
+  camion.kilometrage = kilometrageArriveNumber;
 
   await trajet.save();
   await camion.save();

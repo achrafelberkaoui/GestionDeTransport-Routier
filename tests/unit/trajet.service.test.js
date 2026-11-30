@@ -52,7 +52,7 @@ const trajetValide = () => ({
 const donneesTrajet = {
   origine: "Casablanca",
   destination: "Rabat",
-  dateDepart: new Date("2026-10-25"),
+  dateDepart: new Date(Date.now() + 24 * 60 * 60 * 1000),
   camion: "camion123",
   remorque: "remorque123",
   chauffeur: "chauffeur123",
@@ -67,11 +67,10 @@ describe("TrajetService - createTrajet", () => {
     vi.spyOn(Trajet, "create").mockResolvedValue({ _id: "trajet123" });
 
     const resultat = { _id: "trajet123" };
-    vi.spyOn(Trajet, "findById").mockImplementation(() =>
-      mockQuery(resultat)
+    vi.spyOn(Trajet, "findById").mockImplementation(() => mockQuery(resultat));
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
     );
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
 
     const resultatTrajet = await trajetService.createTrajet(donneesTrajet);
 
@@ -80,7 +79,7 @@ describe("TrajetService - createTrajet", () => {
         origine: "Casablanca",
         destination: "Rabat",
         kilometrageDepart: 1000,
-      })
+      }),
     );
     expect(resultatTrajet).toEqual(resultat);
   });
@@ -88,9 +87,9 @@ describe("TrajetService - createTrajet", () => {
   it("refuse un camion inexistant", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(null);
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Camion not found");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Camion not found",
+    );
   });
 
   it("refuse un camion indisponible", async () => {
@@ -98,83 +97,98 @@ describe("TrajetService - createTrajet", () => {
       ...camionValide(),
       statut: "en_maintenance",
     });
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Camion is not available");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Camion is not available",
+    );
   });
 
   it("refuse un camion ayant déjà un trajet actif", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
-    vi.spyOn(Trajet, "findOne").mockResolvedValue({ _id: "autreTrajet" });
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Camion already has an active trajet");
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
+
+    vi.spyOn(Trajet, "findOne")
+      .mockResolvedValueOnce({ _id: "autreTrajet" }) // Camion actif
+      .mockResolvedValueOnce(null); // Aucun trajet actif du chauffeur
+
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Camion already has an active trajet",
+    );
   });
 
   it("refuse une remorque inexistante", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(Trajet, "findOne").mockResolvedValue(null);
     vi.spyOn(Remorque, "findById").mockResolvedValue(null);
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Remorque not found");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Remorque not found",
+    );
   });
 
   it("refuse une remorque indisponible", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(Trajet, "findOne").mockResolvedValue(null);
     vi.spyOn(Remorque, "findById").mockResolvedValue({
       ...remorqueValide(),
       statut: "en_maintenance",
     });
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Remorque is not available");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Remorque is not available",
+    );
   });
 
   it("refuse une remorque ayant déjà un trajet actif", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
+
     vi.spyOn(Trajet, "findOne")
       .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ _id: "autreTrajet" });
+
     vi.spyOn(Remorque, "findById").mockResolvedValue(remorqueValide());
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Remorque already has an active trajet");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Remorque already has an active trajet",
+    );
   });
 
   it("refuse un chauffeur inexistant", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(Trajet, "findOne").mockResolvedValue(null);
     vi.spyOn(Remorque, "findById").mockResolvedValue(remorqueValide());
     vi.spyOn(User, "findById").mockResolvedValue(null);
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Chauffeur not found");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Chauffeur not found",
+    );
   });
 
   it("refuse un utilisateur qui n'est pas chauffeur", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(Trajet, "findOne").mockResolvedValue(null);
     vi.spyOn(Remorque, "findById").mockResolvedValue(remorqueValide());
     vi.spyOn(User, "findById").mockResolvedValue({
@@ -182,15 +196,16 @@ describe("TrajetService - createTrajet", () => {
       role: "admin",
     });
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Chauffeur is not a driver");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Chauffeur is not a driver",
+    );
   });
 
   it("refuse un chauffeur inactif", async () => {
     vi.spyOn(Camion, "findById").mockResolvedValue(camionValide());
-    vi.spyOn(maintenanceService, "verifierBlocageCamion")
-      .mockResolvedValue(undefined);
+    vi.spyOn(maintenanceService, "verifierBlocageCamion").mockResolvedValue(
+      undefined,
+    );
     vi.spyOn(Trajet, "findOne").mockResolvedValue(null);
     vi.spyOn(Remorque, "findById").mockResolvedValue(remorqueValide());
     vi.spyOn(User, "findById").mockResolvedValue({
@@ -198,9 +213,9 @@ describe("TrajetService - createTrajet", () => {
       statut: "inactif",
     });
 
-    await expect(
-      trajetService.createTrajet(donneesTrajet)
-    ).rejects.toThrow("Chauffeur is not active");
+    await expect(trajetService.createTrajet(donneesTrajet)).rejects.toThrow(
+      "Chauffeur is not active",
+    );
   });
 });
 
@@ -220,17 +235,17 @@ describe("TrajetService - getTrajetById", () => {
 
     vi.spyOn(Trajet, "findById").mockImplementation(() => mockQuery(trajet));
 
-    await expect(
-      trajetService.getTrajetById("trajet123")
-    ).resolves.toEqual(trajet);
+    await expect(trajetService.getTrajetById("trajet123")).resolves.toEqual(
+      trajet,
+    );
   });
 
   it("refuse un trajet inexistant", async () => {
     vi.spyOn(Trajet, "findById").mockImplementation(() => mockQuery(null));
 
-    await expect(
-      trajetService.getTrajetById("inexistant")
-    ).rejects.toThrow("Trajet not found");
+    await expect(trajetService.getTrajetById("inexistant")).rejects.toThrow(
+      "Trajet not found",
+    );
   });
 });
 
@@ -239,7 +254,7 @@ describe("TrajetService - updateTrajet", () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue(null);
 
     await expect(
-      trajetService.updateTrajet("inexistant", { statut: "annule" })
+      trajetService.updateTrajet("inexistant", { statut: "annule" }),
     ).rejects.toThrow("Trajet not found");
   });
 
@@ -267,12 +282,13 @@ describe("TrajetService - updateTrajet", () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue({
       ...trajetValide(),
       statut: "en_cours",
+      kilometrageDepart: 1000,
     });
 
     await expect(
-      trajetService.updateTrajet("trajet123", { statut: "termine" })
+      trajetService.updateTrajet("trajet123", { statut: "termine" }),
     ).rejects.toThrow(
-      "Utilise l'endpoint terminerTrajet pour terminer le trajet"
+      "Utilise l'endpoint terminerTrajet pour terminer le trajet",
     );
   });
 
@@ -283,7 +299,7 @@ describe("TrajetService - updateTrajet", () => {
     });
 
     await expect(
-      trajetService.updateTrajet("trajet123", { statut: "en_cours" })
+      trajetService.updateTrajet("trajet123", { statut: "en_cours" }),
     ).rejects.toThrow("Transation Impossible termine vers en_cours");
   });
 
@@ -311,53 +327,56 @@ describe("TrajetService - terminerTrajet", () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue(null);
 
     await expect(
-      trajetService.terminerTrajet("inexistant", 1500, 50)
+      trajetService.terminerTrajet("inexistant", 1500, 50),
     ).rejects.toThrow("Trajet Not Found");
   });
 
   it("refuse un kilométrage final inférieur au kilométrage initial", async () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue({
       kilometrageDepart: 1000,
+      statut: "en_cours",
+      kilometrageDepart: 1000,
     });
 
     await expect(
-      trajetService.terminerTrajet("trajet123", 900, 50)
-    ).rejects.toThrow(
-      "Arrival mileage must be greater than departure mileage"
-    );
+      trajetService.terminerTrajet("trajet123", 900, 50),
+    ).rejects.toThrow("Le kilométrage d'arrivée doit être supérieur au kilométrage de départ");
   });
 
   it("refuse un kilométrage final égal au kilométrage initial", async () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue({
       kilometrageDepart: 1000,
+      statut: "en_cours",
+      kilometrageDepart: 1000,
     });
 
     await expect(
-      trajetService.terminerTrajet("trajet123", 1000, 50)
-    ).rejects.toThrow(
-      "Arrival mileage must be greater than departure mileage"
-    );
+      trajetService.terminerTrajet("trajet123", 1000, 50),
+    ).rejects.toThrow("Le kilométrage d'arrivée doit être supérieur au kilométrage de départ");
   });
 
   it("refuse une consommation négative", async () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue({
       kilometrageDepart: 1000,
+      statut: "en_cours",
+      kilometrageDepart: 1000,
     });
 
     await expect(
-      trajetService.terminerTrajet("trajet123", 1200, -10)
-    ).rejects.toThrow("Fuel consumption cannot be negative");
+      trajetService.terminerTrajet("trajet123", 1200, -10),
+    ).rejects.toThrow("La consommation de carburant ne peut pas être négative");
   });
 
   it("refuse un camion inexistant", async () => {
     vi.spyOn(Trajet, "findById").mockResolvedValue({
       ...trajetValide(),
+      statut: "en_cours",
       kilometrageDepart: 1000,
     });
     vi.spyOn(Camion, "findById").mockResolvedValue(null);
 
     await expect(
-      trajetService.terminerTrajet("trajet123", 1200, 50)
+      trajetService.terminerTrajet("trajet123", 1200, 50),
     ).rejects.toThrow("Camion not found");
   });
 
@@ -372,16 +391,14 @@ describe("TrajetService - terminerTrajet", () => {
 
     vi.spyOn(Camion, "findById").mockResolvedValue(camion);
 
-    vi.spyOn(maintenanceService, "mettreAJourUsurePneus")
-      .mockResolvedValue(undefined);
-    vi.spyOn(maintenanceService, "verifierMaintenance")
-      .mockResolvedValue(undefined);
-
-    const resultat = await trajetService.terminerTrajet(
-      "trajet123",
-      1200,
-      40
+    vi.spyOn(maintenanceService, "mettreAJourUsurePneus").mockResolvedValue(
+      undefined,
     );
+    vi.spyOn(maintenanceService, "verifierMaintenance").mockResolvedValue(
+      undefined,
+    );
+
+    const resultat = await trajetService.terminerTrajet("trajet123", 1200, 40);
 
     expect(resultat.distance).toBe(200);
     expect(resultat.consommation).toBe(20);
@@ -391,10 +408,13 @@ describe("TrajetService - terminerTrajet", () => {
     expect(camion.kilometrage).toBe(1200);
     expect(trajet.save).toHaveBeenCalled();
     expect(camion.save).toHaveBeenCalled();
-    expect(maintenanceService.mettreAJourUsurePneus)
-      .toHaveBeenCalledWith("camion123", 200);
-    expect(maintenanceService.verifierMaintenance)
-      .toHaveBeenCalledWith("camion123");
+    expect(maintenanceService.mettreAJourUsurePneus).toHaveBeenCalledWith(
+      "camion123",
+      200,
+    );
+    expect(maintenanceService.verifierMaintenance).toHaveBeenCalledWith(
+      "camion123",
+    );
     expect(resultat.resultatTrajet).toEqual(resultatTrajet);
   });
 });
